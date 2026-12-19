@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guitar tuner</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Guitar tuner</h1>
+  <label for="tuning">Tuning <select id="tuning"></select></label>
+</header>
+<main>
+  <section class="guitar" aria-label="Guitar headstock"><canvas id="neck" aria-hidden="true" title="Drag to look around, double-click to reset"></canvas><div id="head"></div></section>
+  <section class="panel">
+    <div class="readout">
+      <div><span id="note">–</span><small id="string"></small></div>
+      <div class="num"><b id="cents"></b><span id="hz"></span></div>
+    </div>
+    <div class="meter" aria-hidden="true">
+      <div class="track"><i class="ok"></i><i id="needle"></i></div>
+      <div class="ends"><span>Flat (too low)</span><span>Sharp (too high)</span></div>
+    </div>
+    <div class="guide" id="guide">
+      <svg id="key" viewBox="0 0 160 160" aria-hidden="true">
+        <g id="arc">
+          <g id="half"><path d="M20.1 64A62 62 0 0 1 111 26.3" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round"/>
+          <path d="M122 7L100 45L140 56Z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></g>
+          <use href="#half" transform="rotate(180 80 80)"/>
+        </g>
+        <g id="knob"><rect x="49" y="66" width="62" height="28" rx="13"/><circle cx="80" cy="80" r="5"/></g>
+        <path id="tick" d="M 52 82 L 72 102 L 110 60" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div aria-live="polite"><p id="say"></p><p id="more"></p></div>
+    </div>
+    <div class="actions">
+      <button id="mic" class="main">Start tuning</button>
+      <button id="play">Play note</button>
+      <button id="auto" aria-pressed="true">Auto-detect string</button>
+    </div>
+    <details id="settings">
+      <summary>Guitar and custom tuning</summary>
+      <div class="fields">
+        <label for="layout">Headstock
+          <select id="layout"><option value="3+3">3 + 3 keys</option><option value="6">6 in line</option></select></label>
+        <label for="a4">A4 reference (Hz) <input id="a4" type="number" min="415" max="466" step="1"></label>
+        <label class="check" for="rev"><input id="rev" type="checkbox"> My keys turn the opposite way</label>
+      </div>
+      <p>Change any string to make your own tuning. It is saved in this browser.</p>
+      <div id="custom"></div>
+    </details>
+  </section>
+</main>
+<script src="core.js"></script>
+<script src="neck3d.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

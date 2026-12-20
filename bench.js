@@ -5,7 +5,7 @@ const RATE = 48000, GAP = 1.6, HOP = Math.round(RATE * 0.045);
 function rng(seed) { return () => (seed = seed * 16807 % 2147483647) / 2147483647; }
 
 function play(sc, seed) {
-  const r = rng(seed), std = T.TUNINGS[0].notes, b = new Float32Array(RATE * (1 + sc.order.length * GAP)), truth = [];
+  const r = rng(seed), std = sc.notes || T.TUNINGS[0].notes, b = new Float32Array(RATE * (1 + sc.order.length * GAP)), truth = [];
   sc.order.forEach((s, k) => {
     const f = T.midiToFreq(std[s]) * 2 ** ((r() * 2 - 1) * sc.detune / 1200), t0 = 1 + k * GAP, amp = sc.level * (0.5 + r());
     truth.push({ s, f, t0 });
@@ -28,7 +28,7 @@ function play(sc, seed) {
 function score(sc) {
   let found = 0, n = 0, wrong = 0, shown = 0, ghosts = 0, delay = 0, errs = [];
   for (let seed = 1; seed <= 4; seed++) {
-    const { b, truth } = play(sc, seed * 7919), freqs = T.TUNINGS[0].notes.map(m => T.midiToFreq(m));
+    const { b, truth } = play(sc, seed * 7919), freqs = (sc.notes || T.TUNINGS[0].notes).map(m => T.midiToFreq(m));
     const step = T.createListener ? T.createListener(RATE) : (() => { const track = T.createTracker(); let cur = -1;
       return (w, now) => { const x = w.subarray(w.length - 4096), f = track(T.detectPitch(x, RATE), T.level(x), now); if (!f) return null; cur = T.nearestString(f, freqs, cur); return { f, string: cur }; }; })();
     const hit = truth.map(() => null);
@@ -57,6 +57,18 @@ const SCENARIOS = {
   'ringing, quiet laptop mic': { ...base, ring: true, order: mix, level: 0.015, noise: 0.0003, micCut: 180 },
   'far out of tune': { ...base, detune: 160, ring: true, order: mix },
 };
+if (T.TYPES) {
+  const notes = T.TYPES.bass.tunings[0].notes, order = [0, 2, 1, 3, 0, 3, 2, 0, 1], bass = { ...base, notes, order: [0, 1, 2, 3] };
+  Object.assign(SCENARIOS, {
+    'bass, one at a time': bass,
+    'bass, laptop mic': { ...bass, micCut: 180 },
+    'bass, noisy room': { ...bass, noise: 0.003 },
+    'bass, ringing, mixed order': { ...bass, ring: true, order },
+    'bass, ringing, laptop mic': { ...bass, ring: true, order, level: 0.015, noise: 0.0003, micCut: 180 },
+    'bass, far out of tune': { ...bass, detune: 160, ring: true, order },
+    'bass, drop D': { ...bass, notes: T.TYPES.bass.tunings[3].notes, ring: true, order },
+  });
+}
 if (require.main === module) for (const [k, sc] of Object.entries(SCENARIOS)) { const s = score(sc);
   console.log(k.padEnd(28), `found ${(s.found * 100).toFixed(0)}%`.padEnd(12), `wrong ${(s.wrong * 100).toFixed(0)}%`.padEnd(11), `ghosts ${s.ghosts}`.padEnd(11), `after ${(s.delay * 1000).toFixed(0)} ms`.padEnd(14), `error ${s.err95.toFixed(1)} c`); }
 module.exports = { play, score, SCENARIOS };

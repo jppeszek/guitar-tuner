@@ -1,11 +1,11 @@
 # Guitar tuner
 
-A guitar tuner that runs in the browser. It hears which string you plucked and shows, on a 3D guitar, which key to turn and which way.
+A guitar tuner that runs in the browser. It hears which string you plucked and shows, on a 3D guitar, which key to turn and which way. It works for six-string guitar and four-string bass.
 
 ![The tuner showing a flat A string and the direction to turn its key](docs/screenshot.png)
 
-- 15 tunings (standard, drop, open, DADGAD and more), plus one custom tuning
-- Headstocks with 3 + 3 keys or 6 in line
+- 15 guitar tunings (standard, drop, open, DADGAD and more) and 4 bass tunings, plus one custom tuning for each
+- Headstocks with 3 + 3 keys or 6 in line, and 2 + 2 or 4 in line for bass
 - Adjustable A4 reference pitch
 - Plain HTML, CSS and JavaScript: no libraries, no build step
 - Sound is analysed on your device and is never recorded or sent
@@ -52,7 +52,7 @@ The 3D guitar is plain WebGL, with every shape generated in code from the same o
 
 | File | Job |
 |---|---|
-| `core.js` | Listening and music logic, with no page code. Add tunings to `TUNINGS` |
+| `core.js` | Listening and music logic, with no page code. Add tunings to `TUNINGS` or `BASS_TUNINGS` |
 | `app.js` | Microphone, controls, text and the flat drawing |
 | `neck3d.js` | The 3D guitar |
 | `test.js`, `bench.test.js` | Tests |
@@ -62,8 +62,8 @@ The 3D guitar is plain WebGL, with every shape generated in code from the same o
 
 Needs Node.js, with nothing to install.
 
-    node --test      # all tests, up to a minute
-    node bench.js    # string recognition in eight simulated situations
+    node --test      # all tests, a minute or two
+    node bench.js    # string recognition in 15 simulated situations
 
 The tests use simulated strings, not recordings of real guitars.
 

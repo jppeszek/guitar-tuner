@@ -57,7 +57,7 @@ summary{cursor:pointer;padding:10px 0;font-weight:600}
 .fields .check{display:flex;align-items:center;min-height:44px;gap:8px}
 .check input{width:22px;min-height:22px;accent-color:var(--amber)}
 #a4{width:110px}
-#custom{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:10px;text-align:center}
+#custom{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin-top:10px;text-align:center}
 #custom button{width:100%;padding:0;font-size:20px}
 #custom b{display:block;padding:6px 0}
 .s{cursor:pointer}
@@ -89,9 +89,11 @@ summary{cursor:pointer;padding:10px 0;font-weight:600}
 header label{display:flex;align-items:center;gap:8px}
 header select{flex:1;width:100%;text-overflow:ellipsis}
 h1{flex:none}
+.picks{display:flex;gap:10px 20px}
+.picks label:first-child,#type{flex:none;width:auto}
 @media(max-width:1000px){#key{width:96px}.guide{gap:14px}#say{font-size:21px}}
 @media(max-width:700px){.guitar{height:min(92vw,460px)}#say{font-size:22px}}
-@media(max-width:480px){h1{font-size:19px}header label{font-size:0;gap:0;flex:1}header select{font-size:16px}}
+@media(max-width:480px){h1{font-size:19px}header{flex-wrap:wrap;gap:8px}.picks{flex:1 1 100%}header label{font-size:0;gap:0;flex:1}header select{font-size:16px}}
 
 /* Type and surfaces in the homepage's style */
 body{font-weight:300;-webkit-font-smoothing:antialiased;background-image:radial-gradient(rgba(255,255,255,.035) .8px,transparent .8px),linear-gradient(160deg,#080c14,#0d1520);background-size:20px 20px,100% 100%;background-attachment:fixed}

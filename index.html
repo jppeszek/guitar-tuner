@@ -12,7 +12,10 @@
 <body>
 <header>
   <h1>Guitar tuner</h1>
-  <label for="tuning">Tuning <select id="tuning"></select></label>
+  <div class="picks">
+    <label for="type">Guitar type <select id="type"><option value="guitar">Guitar</option><option value="bass">Bass</option></select></label>
+    <label for="tuning">Tuning <select id="tuning"></select></label>
+  </div>
 </header>
 <main>
   <section class="guitar" aria-label="Guitar headstock"><canvas id="neck" aria-hidden="true" title="Drag to look around, double-click to reset"></canvas><div id="head"></div></section>
@@ -46,7 +49,7 @@
       <summary>Guitar and custom tuning</summary>
       <div class="fields">
         <label for="layout">Headstock
-          <select id="layout"><option value="3+3">3 + 3 keys</option><option value="6">6 in line</option></select></label>
+          <select id="layout"></select></label>
         <label for="a4">A4 reference (Hz) <input id="a4" type="number" min="415" max="466" step="1"></label>
         <label class="check" for="rev"><input id="rev" type="checkbox"> My keys turn the opposite way</label>
       </div>

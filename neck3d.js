@@ -125,15 +125,14 @@ const Neck3D = (() => {
     let yaw = -.35, pitch = -.2, dragYaw = 0, dragPitch = 0, spin = 0, last = 0, frame = 0, dragging = false, dead = false;
     const mesh = a => { const b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.STATIC_DRAW); return { b, n: a.length / 6 }; };
 
-    function setLayout(head, side) {
+    function setLayout(head, side, gauge) { // gauge: the radius of each string, thickest first
       buffers.forEach(b => gl.deleteBuffer(b)); buffers = [];
       let frets = [], dots = [], steel = [], plates = [];
       for (let y = NUT_Y - 78, gap = 74; y > END_Y; y -= gap, gap *= .944) frets = frets.concat(tube([-half(y), y, 9], [half(y), y, 9], 3.6, 3.6, 10));
       dots = tube([0, -338, 10], [0, -338, 12.6], 7);
-      const gauge = [2.6, 2.2, 1.8, 1.4, 1.1, .9];
-      keys = [0, 1, 2, 3, 4, 5].map(i => {
+      keys = gauge.map((r, i) => {
         const [px, py] = head.post(i), [kx, ky] = head.key(i), left = side(i) === 'left', s = left ? -1 : 1;
-        const x = px - 240, y = 300 - py, k = kx - 240, nx = -50 + i * 20, r = gauge[i];
+        const x = px - 240, y = 300 - py, k = kx - 240, nx = -50 + i * 100 / (gauge.length - 1);
         steel = steel.concat(tube([x, y, 0], [x, y, 5], 17, 15, 28), tube([x, y, 5], [x, y, 26], 8, 8, 24));
         plates = plates.concat(box(x - 17, y - 17, KEY_Z - 9, x + 17, y + 17, -23));
         return { x, y, k, s,

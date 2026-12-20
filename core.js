@@ -3,7 +3,7 @@
   const SHARP = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
   const FLAT  = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 
-  // MIDI note numbers, 6th (thickest) string to 1st.
+  // MIDI note numbers, thickest string to 1st.
   const TUNINGS = [
     { id: 'standard', group: 'Standard', name: 'Standard', notes: [40,45,50,55,59,64] },
     { id: 'half',     group: 'Standard', name: 'Half step down', notes: [39,44,49,54,58,63], flat: true },
@@ -21,6 +21,17 @@
     { id: 'opena',    group: 'Open', name: 'Open A', notes: [40,45,52,57,61,64] },
     { id: 'openc',    group: 'Open', name: 'Open C', notes: [36,43,48,55,60,64] },
   ];
+  const BASS_TUNINGS = [
+    { id: 'standard', group: 'Standard', name: 'Standard', notes: [28,33,38,43] },
+    { id: 'half',     group: 'Standard', name: 'Half step down', notes: [27,32,37,42], flat: true },
+    { id: 'full',     group: 'Standard', name: 'Whole step down', notes: [26,31,36,41] },
+    { id: 'dropd',    group: 'Drop', name: 'Drop D', notes: [26,33,38,43] },
+  ];
+  // `low` and `high` limit custom tunings.
+  const TYPES = {
+    guitar: { tunings: TUNINGS, low: 33, high: 69 },
+    bass:   { tunings: BASS_TUNINGS, low: 26, high: 48 },
+  };
 
   const noteName = (m, flat) => (flat ? FLAT : SHARP)[m % 12];
   const octave = m => Math.floor(m / 12) - 1;
@@ -194,7 +205,8 @@
       }
       past.push(S); if (past.length > 3) past.shift();
 
-      const pitch = track(detectPitch(tail, rate), rms, now), age = now - attackAt, whole = size / rate * 1000;
+      const lowest = Math.min(50, Math.min(...freqs) * 0.75); // bass strings go below 50 Hz
+      const pitch = track(detectPitch(tail, rate, lowest), rms, now), age = now - attackAt, whole = size / rate * 1000;
       if (age < whole) return null; // the window still holds the attack
       if (age < whole + 300 && votes !== null) {
         const b = identify(S, freqs, locked), now0 = salience(S, b.f);
@@ -237,6 +249,6 @@
     return { tighten, spin: ccw ? 'ccw' : 'cw', face: ccw === (side === 'left') ? 'up' : 'down' };
   }
 
-  const api = { TUNINGS, noteName, octave, midiToFreq, cents, level, detectPitch, createTracker, createListener, meter, nearestString, turn };
+  const api = { TUNINGS, TYPES, noteName, octave, midiToFreq, cents, level, detectPitch, createTracker, createListener, meter, nearestString, turn };
   if (typeof module !== 'undefined') module.exports = api; else root.Tuner = api;
 })(this);

@@ -12,13 +12,16 @@ function pluck(f, rate, n = 4096) {
   return b;
 }
 test('every note of every tuning is detected within 2 cents', () => {
-  for (const rate of [44100, 48000]) for (const t of T.TUNINGS) for (const m of t.notes) for (const off of [-30, 0, 30]) {
-    const f = T.midiToFreq(m) * 2 ** (off / 1200), got = T.detectPitch(pluck(f, rate), rate);
+  for (const rate of [44100, 48000]) for (const t of Object.values(T.TYPES).flatMap(x => x.tunings)) for (const m of t.notes) for (const off of [-30, 0, 30]) {
+    const f = T.midiToFreq(m) * 2 ** (off / 1200), got = T.detectPitch(pluck(f, rate), rate, Math.min(50, f * 0.75));
     assert.ok(got && Math.abs(T.cents(got, f)) < 2, `${t.name} ${m} ${off}: wanted ${f}, got ${got}`);
   }
 });
 test('silence gives no pitch', () => assert.equal(T.detectPitch(new Float32Array(4096), 48000), null));
-test('tunings have six strings', () => T.TUNINGS.forEach(t => assert.equal(t.notes.length, 6)));
+test('guitar tunings have six strings, bass tunings four', () => {
+  T.TYPES.guitar.tunings.forEach(t => assert.equal(t.notes.length, 6));
+  T.TYPES.bass.tunings.forEach(t => assert.equal(t.notes.length, 4));
+});
 test('nearest string', () => {
   const f = T.TUNINGS[0].notes.map(m => T.midiToFreq(m));
   assert.equal(T.nearestString(80, f), 0);

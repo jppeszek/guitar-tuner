@@ -4,16 +4,22 @@ const IN_TUNE = 5, HOLD_MS = 500, FORGET_MS = 8000, EVERY_MS = 45;
 const ORD = ['6th','5th','4th','3rd','2nd','1st'];
 
 const saved = (() => { try { return JSON.parse(localStorage.tuner) || {}; } catch { return {}; } })();
-const st = { tuning: 'standard', custom: [...T.TUNINGS[0].notes], layout: '3+3', a4: 440, rev: false, ...saved };
+const st = { type: 'guitar', tuning: 'standard', custom: [...T.TUNINGS[0].notes], layout: '3+3', a4: 440, rev: false, ...saved };
+st.bass = { tuning: 'standard', custom: [...T.TYPES.bass.tunings[0].notes], layout: '4', ...saved.bass };
+if (!T.TYPES[st.type]) st.type = 'guitar';
 const save = () => { try { localStorage.tuner = JSON.stringify(st); } catch {} };
 
 let locked = -1, cur = -1, done = new Set(), reading = null, goodSince = 0, best = null, wrongWay = false;
 let ctx, stream, analyser, buf, last = 0, listener = null, muteUntil = 0, message = '';
 
-const tuning = () => T.TUNINGS.find(t => t.id === st.tuning) || { id: 'custom', name: 'Custom', notes: st.custom };
+const own = () => st.type === 'bass' ? st.bass : st; // each type keeps its own tuning, custom tuning and headstock
+const type = () => T.TYPES[st.type];
+const tuning = () => type().tunings.find(t => t.id === own().tuning) || { id: 'custom', name: 'Custom', notes: own().custom };
+const count = () => tuning().notes.length;
+const ord = i => ORD[ORD.length - count() + i];
 const freqs = () => tuning().notes.map(m => T.midiToFreq(m, st.a4));
 const name = i => T.noteName(tuning().notes[i], tuning().flat);
-const side = i => st.layout === '6' || i < 3 ? 'left' : 'right';
+const side = i => !own().layout.includes('+') || i < count() / 2 ? 'left' : 'right';
 
 /* ---------- guitar drawing ---------- */
 const HEAD = {
@@ -27,7 +33,18 @@ const HEAD = {
     post: i => [182 + i * 10, 378 - i * 61],
     key: i => [88 + i * 7.6, 378 - i * 61], h: 48,
   },
+  '2+2': {
+    path: 'M178 450 C176 415 138 410 132 372 L122 150 C120 112 150 112 172 92 C196 70 216 92 240 76 C264 92 284 70 308 92 C330 112 360 112 358 150 L348 372 C342 410 304 415 302 450 Z',
+    post: i => i < 2 ? [162, 345 - i * 145] : [318, 200 + (i - 2) * 145],
+    key: i => [i < 2 ? 72 : 408, HEAD['2+2'].post(i)[1]], h: 66,
+  },
+  '4': {
+    path: 'M178 450 C178 424 146 424 144 396 L186 62 C192 24 250 -2 298 22 C340 44 336 92 306 104 C276 118 292 170 300 230 L302 450 Z',
+    post: i => [184 + i * 16, 370 - i * 92],
+    key: i => [90 + i * 11.5, 370 - i * 92], h: 62,
+  },
 };
+const GAUGE = { guitar: [2.6, 2.2, 1.8, 1.4, 1.1, .9], bass: [4.2, 3.5, 2.8, 2.2] }; // string radius in the 3D drawing
 const neck = Neck3D.create($('neck'), {
   place: (i, s, x, y) => { const b = $('head').children[i]; if (b) b.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(${s < 0 ? 'calc(-100% - 5px)' : '5px'},-50%)`; },
   lost: () => { flat = true; drawHead(); render(); },
@@ -36,14 +53,14 @@ let flat = !neck;
 function drawHead() {
   $('neck').hidden = flat; $('head').className = flat ? '' : 'labels';
   if (!flat) {
-    $('head').innerHTML = [0,1,2,3,4,5].map(i => `<button class="s" data-i="${i}">${name(i)}</button>`).join('');
-    return neck.setLayout(HEAD[st.layout], side);
+    $('head').innerHTML = tuning().notes.map((_, i) => `<button class="s" data-i="${i}">${name(i)}</button>`).join('');
+    return neck.setLayout(HEAD[own().layout], side, GAUGE[st.type]);
   }
-  const H = HEAD[st.layout], W = [5, 4.2, 3.4, 2.8, 2.2, 1.7];
+  const H = HEAD[own().layout], W = GAUGE[st.type].map(r => r * 1.9);
   let frets = '';
   for (const y of [520, 585]) frets += `<path d="M177 ${y}H303" stroke="#2a5a8a" stroke-width="5"/>`;
-  const keys = [0,1,2,3,4,5].map(i => {
-    const [px, py] = H.post(i), [kx, ky] = H.key(i), left = side(i) === 'left', nx = 190 + i * 20;
+  const keys = tuning().notes.map((_, i) => {
+    const [px, py] = H.post(i), [kx, ky] = H.key(i), left = side(i) === 'left', nx = 190 + i * 100 / (count() - 1);
     const ex = px + (left ? 9 : -9), ax = kx + (left ? -50 : 50), h = H.h;
     return { hw: `<path d="M${px} ${py}H${kx}" stroke="#2a5a8a" stroke-width="10"/>
         <circle cx="${px}" cy="${py}" r="17" fill="#6a9ec0" stroke="#2a5a8a" stroke-width="2"/>`,
@@ -73,7 +90,7 @@ function render() {
     const is = k === i, c = g.classList;
     c.toggle('on', is); c.toggle('done', done.has(k)); c.toggle('ring', is && !!r && r.live);
     c.toggle('up', is && !!t && t.face === 'up'); c.toggle('down', is && !!t && t.face === 'down');
-    const label = `${ORD[k]} string, ${name(k)}${done.has(k) ? ', in tune' : ''}`;
+    const label = `${ord(k)} string, ${name(k)}${done.has(k) ? ', in tune' : ''}`;
     if (g.getAttribute('aria-label') !== label) g.setAttribute('aria-label', label);
     g.setAttribute('aria-pressed', locked === k);
   });
@@ -81,7 +98,7 @@ function render() {
   if (!flat) neck.update({ active: i, face: t ? t.face : null, tighten: !!t && t.tighten, ringing: !!r && r.live, done: new Set(done) });
 
   put('note', i >= 0 ? name(i) : '–');
-  put('string', i >= 0 ? `${ORD[i]} string` : '');
+  put('string', i >= 0 ? `${ord(i)} string` : '');
   put('cents', r ? `${Math.round(r.cents) > 0 ? '+' : Math.round(r.cents) < 0 ? '−' : ''}${Math.abs(Math.round(r.cents))} cents` : '');
   put('hz', i >= 0 ? `${r ? r.f.toFixed(1) + ' of ' : ''}${freqs()[i].toFixed(1)} Hz` : '');
   $('needle').style.opacity = r ? 1 : 0;
@@ -91,7 +108,7 @@ function render() {
   $('guide').className = 'guide' + (good ? ' good' : t ? ' turn ' + t.spin : '');
   let say, more = '';
   if (message) say = message;
-  else if (good) { say = 'In tune'; more = done.size === 6 ? 'All six strings are done.' : 'Go on to the next string.'; }
+  else if (good) { say = 'In tune'; more = done.size === count() ? `All ${count() === 4 ? 'four' : 'six'} strings are done.` : 'Go on to the next string.'; }
   else if (t) {
     const a = Math.abs(r.cents);
     say = `Turn ${t.spin === 'cw' ? 'clockwise' : 'counterclockwise'} to ${t.tighten ? 'tighten' : 'loosen'}`;
@@ -101,7 +118,7 @@ function render() {
       : a > 15 ? 'A small turn, looking at the end of the key.' : 'Just a touch, looking at the end of the key.';
   }
   else if (!on) { say = 'Press Start and pluck a string'; more = 'Your browser will ask to use the microphone. Sound is not recorded or sent anywhere.'; }
-  else if (i >= 0) say = `Pluck the ${ORD[i]} string`;
+  else if (i >= 0) say = `Pluck the ${ord(i)} string`;
   else { say = 'Pluck any string'; more = 'If a string is very slack, tap its key on the guitar first.'; }
   put('say', say); put('more', more);
 
@@ -178,7 +195,8 @@ function playNote() {
   const c = audio(), t = c.currentTime + 0.02, f = freqs()[cur], g = c.createGain();
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
   g.connect(c.destination);
-  [1, 0.6, 0.35, 0.2, 0.1].forEach((v, k) => {
+  // Small speakers cannot play a bass fundamental, so its overtones carry the note.
+  (st.type === 'bass' ? [0.4, 0.6, 0.5, 0.35, 0.25, 0.15] : [1, 0.6, 0.35, 0.2, 0.1]).forEach((v, k) => {
     const o = c.createOscillator(), og = c.createGain();
     o.frequency.value = f * (k + 1); og.gain.value = v; o.connect(og).connect(g); o.start(t); o.stop(t + 2.3);
   });
@@ -188,29 +206,35 @@ function playNote() {
 
 /* ---------- controls ---------- */
 function fillTunings() {
-  const group = g => `<optgroup label="${g}">${T.TUNINGS.filter(t => t.group === g).map(t =>
+  const group = g => `<optgroup label="${g}">${type().tunings.filter(t => t.group === g).map(t =>
     `<option value="${t.id}">${t.name === 'DADGAD' ? t.name : `${t.name}: ${t.notes.map(n => T.noteName(n, t.flat)).join(' ')}`}</option>`).join('')}</optgroup>`;
-  $('tuning').innerHTML = ['Standard', 'Drop', 'Open'].map(group).join('') +
-    `<option value="custom">Custom: ${st.custom.map(n => T.noteName(n)).join(' ')}</option>`;
+  $('tuning').innerHTML = [...new Set(type().tunings.map(t => t.group))].map(group).join('') +
+    `<option value="custom">Custom: ${own().custom.map(n => T.noteName(n)).join(' ')}</option>`;
   $('tuning').value = tuning().id;
+}
+function fillLayouts() {
+  $('layout').innerHTML = (st.type === 'bass' ? ['4', '2+2'] : ['3+3', '6']).map(v =>
+    `<option value="${v}">${v.includes('+') ? v.replace('+', ' + ') + ' keys' : v + ' in line'}</option>`).join('');
+  $('layout').value = own().layout;
 }
 function drawCustom() {
   $('custom').innerHTML = tuning().notes.map((m, i) => `<div>
-    <button data-i="${i}" data-d="1" aria-label="Raise ${ORD[i]} string">+</button>
+    <button data-i="${i}" data-d="1" aria-label="Raise ${ord(i)} string">+</button>
     <b>${name(i)}${T.octave(m)}</b>
-    <button data-i="${i}" data-d="-1" aria-label="Lower ${ORD[i]} string">−</button></div>`).join('');
+    <button data-i="${i}" data-d="-1" aria-label="Lower ${ord(i)} string">−</button></div>`).join('');
 }
-function changed() { save(); if (ctx) listener = T.createListener(ctx.sampleRate); done.clear(); resetReading(); fillTunings(); drawHead(); drawCustom(); render(); }
+function changed() { save(); if (ctx) listener = T.createListener(ctx.sampleRate); done.clear(); resetReading(); fillTunings(); fillLayouts(); drawHead(); drawCustom(); render(); }
 
-$('tuning').onchange = e => { st.tuning = e.target.value; changed(); };
-$('layout').onchange = e => { st.layout = e.target.value; changed(); };
+$('type').onchange = e => { st.type = e.target.value; locked = cur = -1; changed(); };
+$('tuning').onchange = e => { own().tuning = e.target.value; changed(); };
+$('layout').onchange = e => { own().layout = e.target.value; changed(); };
 $('rev').onchange = e => { st.rev = e.target.checked; wrongWay = false; best = null; save(); render(); };
 $('a4').onchange = e => { st.a4 = Math.min(466, Math.max(415, +e.target.value || 440)); e.target.value = st.a4; changed(); };
 $('custom').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   const i = +b.dataset.i, d = +b.dataset.d, notes = [...tuning().notes];
-  notes[i] = Math.min(69, Math.max(33, notes[i] + d)); // A1 to A4
-  st.custom = notes; st.tuning = 'custom'; changed();
+  notes[i] = Math.min(type().high, Math.max(type().low, notes[i] + d));
+  own().custom = notes; own().tuning = 'custom'; changed();
   $('custom').querySelector(`[data-i="${i}"][data-d="${d}"]`).focus();
 };
 const pick = e => { const g = e.target.closest('.s'); if (g) select(locked === +g.dataset.i ? -1 : +g.dataset.i); return g; };
@@ -220,6 +244,6 @@ $('mic').onclick = () => stream ? stop() : start();
 $('play').onclick = playNote;
 $('auto').onclick = () => select(locked >= 0 ? -1 : Math.max(0, cur));
 
-$('layout').value = st.layout; $('a4').value = st.a4; $('rev').checked = st.rev;
+$('type').value = st.type; $('a4').value = st.a4; $('rev').checked = st.rev;
 changed();
 }
